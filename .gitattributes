@@ -1,0 +1,6 @@
+# 改行コードを正規化（リポジトリ内は LF）。WSL / Windows 混在環境での差分汚染を防ぐ。
+* text=auto
+
+# ソース・ドキュメントは LF
+*.java text eol=lf
+*.md   text eol=lf
