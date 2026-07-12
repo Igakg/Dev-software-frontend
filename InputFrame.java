@@ -56,12 +56,20 @@ public class InputFrame extends JFrame {
         keypad.attach(freeTimeField);
         keypad.attach(budgetField);
 
-        setLayout(new BorderLayout(8, 8));
-        add(new JScrollPane(buildForm()), BorderLayout.NORTH);
-        add(resultView, BorderLayout.CENTER);
-        add(sharePanel, BorderLayout.SOUTH);  // 共有機能（対応サーバ接続時のみ有効化される）
+        // 左: 検索フォーム＋検索結果 ／ 右: 共有機能（対応サーバ接続時のみ有効化される）
+        JPanel left = new JPanel(new BorderLayout(0, 8));
+        left.add(new JScrollPane(buildForm()), BorderLayout.NORTH);
+        left.add(resultView, BorderLayout.CENTER);
 
-        setMinimumSize(new Dimension(480, 640));
+        javax.swing.JSplitPane split = new javax.swing.JSplitPane(
+                javax.swing.JSplitPane.HORIZONTAL_SPLIT, left, sharePanel);
+        split.setResizeWeight(0.65);  // 窓を広げた分は主に左（検索側）へ
+        split.setDividerSize(8);
+
+        setLayout(new BorderLayout(8, 8));
+        add(split, BorderLayout.CENTER);
+
+        setMinimumSize(new Dimension(800, 640));
         pack();
         setLocationRelativeTo(null);
     }

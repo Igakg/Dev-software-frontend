@@ -29,39 +29,50 @@ public class SharePanel extends JPanel {
     private final SpotClient client;
     private final JTextField nameField = new JTextField("匿名", 6);
     private final JComboBox<String> spotBox = new JComboBox<>();
-    private final JTextArea infoArea = new JTextArea(6, 42);
+    private final JTextArea infoArea = new JTextArea(10, 18);
     private final List<String> spotIds = new ArrayList<>();   // spotBox と同じ並び
     private final List<JButton> buttons = new ArrayList<>();
 
     public SharePanel(SpotClient client) {
         this.client = client;
-        setLayout(new BorderLayout(0, 4));
+        setLayout(new BorderLayout(0, 6));
         setBorder(BorderFactory.createTitledBorder("みんなと共有"));
 
-        // 上段: 名前とスポット選択
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        top.add(new JLabel("名前:"));
-        top.add(nameField);
-        top.add(new JLabel("スポット:"));
-        top.add(spotBox);
-        add(top, BorderLayout.NORTH);
+        // 上段: 名前・スポット選択・操作ボタン（右カラム向けの縦積み）
+        JPanel top = new JPanel();
+        top.setLayout(new javax.swing.BoxLayout(top, javax.swing.BoxLayout.Y_AXIS));
 
-        // 中段: 操作ボタン（2行×3列。横幅が狭くてもボタンが隠れない）
-        JPanel actions = new JPanel(new java.awt.GridLayout(2, 3, 6, 4));
+        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        nameRow.add(new JLabel("名前:"));
+        nameRow.add(nameField);
+        top.add(nameRow);
+
+        JPanel spotRow = new JPanel(new BorderLayout(6, 0));
+        spotRow.setBorder(BorderFactory.createEmptyBorder(0, 6, 4, 6));
+        spotRow.add(new JLabel("スポット:"), BorderLayout.WEST);
+        spotRow.add(spotBox, BorderLayout.CENTER);
+        top.add(spotRow);
+
+        JPanel actions = new JPanel(new java.awt.GridLayout(3, 2, 6, 4));
+        actions.setBorder(BorderFactory.createEmptyBorder(0, 6, 4, 6));
         actions.add(button("投票", e -> onFeedback()));
         actions.add(button("コメント", e -> onComment()));
         actions.add(button("混雑報告", e -> onCongestion()));
         actions.add(button("今から行く", e -> onGoing()));
         actions.add(button("行くのをやめる", e -> onGoingCancel()));
         actions.add(button("最新の情報", e -> onRefresh()));
-        add(actions, BorderLayout.CENTER);
+        top.add(actions);
+        add(top, BorderLayout.NORTH);
 
-        // 下段: 選択中スポットの最新の共有情報
+        // 下段: 選択中スポットの最新の共有情報（残りの高さ全部を使う）
         infoArea.setEditable(false);
         infoArea.setLineWrap(true);
         infoArea.setWrapStyleWord(true);
         infoArea.setFont(FontUtil.getFont(12f));
-        add(new JScrollPane(infoArea), BorderLayout.SOUTH);
+        add(new JScrollPane(infoArea), BorderLayout.CENTER);
+
+        // 右カラムとしての推奨幅（超過分は分割バーの左＝検索側に渡す）
+        setPreferredSize(new java.awt.Dimension(330, 480));
 
         setResults(List.of());  // 検索前は無効
     }
