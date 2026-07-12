@@ -26,7 +26,16 @@ public class ResultView extends JPanel {
         StringBuilder sb = new StringBuilder();
         if (results.isEmpty()) {
             sb.append("条件に合うスポットが見つかりませんでした。");
+        } else if (results.get(0).hasSharedInfo()) {
+            // 共有機能付きサーバ: 一覧は順位・場所名・点数だけの簡潔表示
+            // （カテゴリなどの詳細とコメントは右の「みんなと共有」で見る）
+            sb.append("=== おすすめランキング ===\n\n");
+            for (SpotResult r : results) {
+                sb.append(r.toListString()).append('\n');
+            }
+            sb.append("\n詳しい情報は右の「みんなと共有」でスポットを選ぶと表示されます。");
         } else {
+            // 共有機能の無いサーバ（モック等）: 詳細の見場所が他に無いため従来表示
             sb.append("=== おすすめランキング ===\n\n");
             for (SpotResult r : results) {
                 sb.append(r.toDisplayString()).append("\n\n");

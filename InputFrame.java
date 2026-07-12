@@ -40,11 +40,14 @@ public class InputFrame extends JFrame {
     private final CardSelector companionSelector = new CardSelector(Choices.COMPANIONS, 2);
     private final NumericKeypad keypad = new NumericKeypad();
     private final ResultView resultView = new ResultView();
+    private final SharePanel sharePanel;
+    private final javax.swing.JSplitPane split;
     private final SpotClient client;
 
     public InputFrame(SpotClient client) {
         super("西早稲田おすすめスポット提案");
         this.client = client;
+        this.sharePanel = new SharePanel(client);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
         freeTimeField.setValue(90);
@@ -54,11 +57,20 @@ public class InputFrame extends JFrame {
         keypad.attach(freeTimeField);
         keypad.attach(budgetField);
 
-        setLayout(new BorderLayout(8, 8));
-        add(new JScrollPane(buildForm()), BorderLayout.NORTH);
-        add(resultView, BorderLayout.CENTER);
+        // 左: 検索フォーム＋検索結果 ／ 右: 共有機能（対応サーバ接続時のみ有効化される）
+        JPanel left = new JPanel(new BorderLayout(0, 8));
+        left.add(new JScrollPane(buildForm()), BorderLayout.NORTH);
+        left.add(resultView, BorderLayout.CENTER);
 
-        setMinimumSize(new Dimension(480, 640));
+        split = new javax.swing.JSplitPane(
+                javax.swing.JSplitPane.HORIZONTAL_SPLIT, left, sharePanel);
+        split.setResizeWeight(0.65);  // 窓を広げた分は主に左（検索側）へ
+        split.setDividerSize(8);
+
+        setLayout(new BorderLayout(8, 8));
+        add(split, BorderLayout.CENTER);
+
+        setMinimumSize(new Dimension(800, 640));
         pack();
         setLocationRelativeTo(null);
     }
@@ -137,12 +149,29 @@ public class InputFrame extends JFrame {
         try {
             List<SpotResult> results = client.recommend(condition);
             resultView.show(results);
+            sharePanel.setResults(results);  // 共有機能のスポット選択肢を更新
+            if (!results.isEmpty()) {
+                // 共有機能の無いサーバ（モック等）なら右パネルを隠し、従来の1カラム画面に戻す
+                updateShareVisibility(results.get(0).hasSharedInfo());
+            }
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this,
                     "サーバに接続できませんでした。\n"
-                    + "MockSpotServer を起動しているか確認してください。\n\n"
+                    + "サーバ（SpotServer または MockSpotServer）を起動しているか確認してください。\n\n"
                     + ex.getMessage(),
                     "通信エラー", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** 右の共有パネルの表示・非表示を切り替える（接続先サーバの対応で自動判定）。 */
+    private void updateShareVisibility(boolean shared) {
+        if (sharePanel.isVisible() == shared) {
+            return;
+        }
+        sharePanel.setVisible(shared);
+        split.setDividerSize(shared ? 8 : 0);
+        if (shared) {
+            split.resetToPreferredSizes();
         }
     }
 
