@@ -27,7 +27,8 @@ import javax.swing.JTextField;
  *
  * - 通信は {@link SpotClient} に委譲する（検索と同じ 1 リクエスト 1 接続）。
  * - MockSpotServer など共有機能の無いサーバに接続しているときは、
- *   検索結果に spotId が付かないため、このパネルは自動で無効のままになる
+ *   検索結果に spotId が付かないためこのパネルは無効になり、さらに
+ *   InputFrame 側がパネルごと非表示にして従来の1カラム画面に戻す
  *   （＝従来のモック開発フローを壊さない）。
  */
 public class SharePanel extends JPanel {

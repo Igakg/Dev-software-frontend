@@ -19,8 +19,8 @@ UI（CUI / GUI）と通信部（SpotClient）を分離し、同じ通信部・�
 > | `InputFrame.java` | SharePanel を画面下部に組み込み（4行の変更のみ） |
 >
 > **後方互換**: MockSpotServer など共有機能の無いサーバに接続した場合、検索結果に
-> `spotId` が付かないため SharePanel は自動で無効のままになり、表示・動作とも従来どおり。
-> ConsoleUI・MockSpotServer は無変更。
+> `spotId` が付かないことを合図に**右パネルごと自動で隠れ、従来どおりの1カラム画面になる**
+> （結果一覧も従来の詳細表示のまま）。ConsoleUI・MockSpotServer は無変更。
 >
 > **動かし方**: サーバ側リポジトリ（Sphooo-jpn/Dev-software-server の `v6` ブランチ）の
 > `SpotServer` を起動して、いつもどおり `java InputFrame` で接続するだけ。
