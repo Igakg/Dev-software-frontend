@@ -32,11 +32,19 @@ public class CardSelector extends JPanel {
      */
     public CardSelector(String[] options, int columns) {
         this.options = options.clone();
-        setLayout(new GridLayout(0, columns, 8, 8));
+        setLayout(new GridLayout(0, columns, 6, 4));
         setOpaque(false);
 
+        // ラベルが長く2行に折り返す選択肢（例: 娯楽）を含むグループだけ2行分の高さにする
+        boolean twoLines = false;
         for (String option : this.options) {
-            JToggleButton button = createCard(option);
+            if (option.length() >= 9) {
+                twoLines = true;
+                break;
+            }
+        }
+        for (String option : this.options) {
+            JToggleButton button = createCard(option, twoLines);
             group.add(button);
             buttons.add(button);
             add(button);
@@ -47,13 +55,14 @@ public class CardSelector extends JPanel {
         restyle();
     }
 
-    private JToggleButton createCard(String option) {
+    private JToggleButton createCard(String option, boolean twoLines) {
         // 長いラベルでも折り返せるよう HTML 中央寄せにする
         JToggleButton button = new JToggleButton("<html><center>" + option + "</center></html>");
         button.setFocusPainted(false);
         button.setContentAreaFilled(true);
         button.setOpaque(true);
-        button.setPreferredSize(new Dimension(120, 56));
+        // 高さは文字の1.5倍程度に詰める（折り返すラベルがあるグループは2行分）
+        button.setPreferredSize(new Dimension(120, twoLines ? 42 : 28));
         button.addItemListener(e -> restyle());
         button.addMouseListener(new MouseAdapter() {
             @Override
@@ -79,12 +88,12 @@ public class CardSelector extends JPanel {
                 button.setBackground(SELECTED_BG);
                 button.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(SELECTED_BORDER, 2),
-                        BorderFactory.createEmptyBorder(7, 9, 7, 9)));
+                        BorderFactory.createEmptyBorder(1, 9, 1, 9)));
             } else {
                 button.setBackground(Color.WHITE);
                 button.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(NORMAL_BORDER, 1),
-                        BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+                        BorderFactory.createEmptyBorder(2, 10, 2, 10)));
             }
         }
     }

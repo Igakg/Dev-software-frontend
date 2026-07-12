@@ -29,7 +29,7 @@ public class SharePanel extends JPanel {
     private final SpotClient client;
     private final JTextField nameField = new JTextField("匿名", 6);
     private final JComboBox<String> spotBox = new JComboBox<>();
-    private final JTextArea infoArea = new JTextArea(3, 42);
+    private final JTextArea infoArea = new JTextArea(6, 42);
     private final List<String> spotIds = new ArrayList<>();   // spotBox と同じ並び
     private final List<JButton> buttons = new ArrayList<>();
 
