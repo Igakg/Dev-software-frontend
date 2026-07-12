@@ -1,11 +1,15 @@
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -17,7 +21,9 @@ import javax.swing.JTextField;
 
 /**
  * 共有機能（投票・コメント・混雑報告・「今から行く」）の操作パネル。
- * 検索結果からスポットを選び、本番サーバ（SpotServer）へ "type" 付きメッセージを送る。
+ * 検索結果からスポットを選ぶと、下段の 2 列に
+ * 「基本情報＋今の状況」（左）と「みんなのコメント」（右）を表示し、
+ * ボタンで本番サーバ（SpotServer）へ "type" 付きメッセージを送る。
  *
  * - 通信は {@link SpotClient} に委譲する（検索と同じ 1 リクエスト 1 接続）。
  * - MockSpotServer など共有機能の無いサーバに接続しているときは、
@@ -29,9 +35,11 @@ public class SharePanel extends JPanel {
     private final SpotClient client;
     private final JTextField nameField = new JTextField("匿名", 6);
     private final JComboBox<String> spotBox = new JComboBox<>();
-    private final JTextArea infoArea = new JTextArea(10, 18);
-    private final List<String> spotIds = new ArrayList<>();   // spotBox と同じ並び
+    private final JTextArea detailArea = new JTextArea(10, 14);   // 基本情報＋今の状況
+    private final JTextArea commentArea = new JTextArea(10, 14);  // みんなのコメント
+    private final List<SpotResult> spots = new ArrayList<>();     // spotBox と同じ並び
     private final List<JButton> buttons = new ArrayList<>();
+    private boolean updatingBox = false;  // setResults 中の選択イベントを無視するため
 
     public SharePanel(SpotClient client) {
         this.client = client;
@@ -40,7 +48,7 @@ public class SharePanel extends JPanel {
 
         // 上段: 名前・スポット選択・操作ボタン（右カラム向けの縦積み）
         JPanel top = new JPanel();
-        top.setLayout(new javax.swing.BoxLayout(top, javax.swing.BoxLayout.Y_AXIS));
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
 
         JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         nameRow.add(new JLabel("名前:"));
@@ -52,8 +60,14 @@ public class SharePanel extends JPanel {
         spotRow.add(new JLabel("スポット:"), BorderLayout.WEST);
         spotRow.add(spotBox, BorderLayout.CENTER);
         top.add(spotRow);
+        // スポットを切り替えたら下段の表示も切り替える
+        spotBox.addActionListener(e -> {
+            if (!updatingBox && spotBox.isEnabled()) {
+                refreshDetail(null);
+            }
+        });
 
-        JPanel actions = new JPanel(new java.awt.GridLayout(3, 2, 6, 4));
+        JPanel actions = new JPanel(new GridLayout(3, 2, 6, 4));
         actions.setBorder(BorderFactory.createEmptyBorder(0, 6, 4, 6));
         actions.add(button("投票", e -> onFeedback()));
         actions.add(button("コメント", e -> onComment()));
@@ -64,17 +78,31 @@ public class SharePanel extends JPanel {
         top.add(actions);
         add(top, BorderLayout.NORTH);
 
-        // 下段: 選択中スポットの最新の共有情報（残りの高さ全部を使う）
-        infoArea.setEditable(false);
-        infoArea.setLineWrap(true);
-        infoArea.setWrapStyleWord(true);
-        infoArea.setFont(FontUtil.getFont(12f));
-        add(new JScrollPane(infoArea), BorderLayout.CENTER);
+        // 下段: 左=基本情報＋今の状況 / 右=みんなのコメント（残りの高さ全部を使う）
+        JPanel info = new JPanel(new GridLayout(1, 2, 6, 0));
+        info.setBorder(BorderFactory.createEmptyBorder(0, 6, 6, 6));
+        info.add(captioned("基本情報", detailArea));
+        info.add(captioned("みんなのコメント", commentArea));
+        add(info, BorderLayout.CENTER);
 
         // 右カラムとしての推奨幅（超過分は分割バーの左＝検索側に渡す）
-        setPreferredSize(new java.awt.Dimension(330, 480));
+        setPreferredSize(new Dimension(380, 480));
 
         setResults(List.of());  // 検索前は無効
+    }
+
+    /** 見出しラベル付きのスクロールするテキスト表示を作る。 */
+    private JPanel captioned(String title, JTextArea area) {
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setFont(FontUtil.getFont(12f));
+        JLabel label = new JLabel(title);
+        label.setFont(label.getFont().deriveFont(Font.BOLD, 12f));
+        JPanel panel = new JPanel(new BorderLayout(0, 2));
+        panel.add(label, BorderLayout.NORTH);
+        panel.add(new JScrollPane(area), BorderLayout.CENTER);
+        return panel;
     }
 
     private JButton button(String text, ActionListener listener) {
@@ -87,29 +115,35 @@ public class SharePanel extends JPanel {
 
     /** 検索結果を受け取り、スポット選択肢を入れ替える。spotId の無い結果（モック等）なら無効化。 */
     public void setResults(List<SpotResult> results) {
+        updatingBox = true;
         spotBox.removeAllItems();
-        spotIds.clear();
+        spots.clear();
         for (SpotResult r : results) {
             if (r.hasSharedInfo()) {
-                spotIds.add(r.getSpotId());
+                spots.add(r);
                 spotBox.addItem(r.getRank() + "位 " + r.getName());
             }
         }
-        boolean enabled = !spotIds.isEmpty();
+        updatingBox = false;
+        boolean enabled = !spots.isEmpty();
         spotBox.setEnabled(enabled);
         for (JButton b : buttons) {
             b.setEnabled(enabled);
         }
-        infoArea.setText(enabled
-                ? "スポットを選んでボタンを押すと、感想や混雑をみんなと共有できます。"
-                : "検索すると使えるようになります（共有機能付きサーバ SpotServer 接続時のみ）。");
+        if (enabled) {
+            refreshDetail(null);  // 1位の情報をすぐ表示
+        } else {
+            detailArea.setText("検索すると使えるようになります"
+                    + "（共有機能付きサーバ SpotServer 接続時のみ）。");
+            commentArea.setText("");
+        }
     }
 
     // ---------- 各ボタンの処理 ----------
 
     private void onFeedback() {
-        String spotId = selectedSpotId();
-        if (spotId == null) {
+        SpotResult spot = selectedSpot();
+        if (spot == null) {
             return;
         }
         String[] labels = {"行ってよかった", "空いていた", "混んでいた"};
@@ -119,12 +153,12 @@ public class SharePanel extends JPanel {
         if (i < 0) {
             return;
         }
-        send(() -> client.sendFeedback(spotId, kinds[i]));
+        send(() -> client.sendFeedback(spot.getSpotId(), kinds[i]));
     }
 
     private void onComment() {
-        String spotId = selectedSpotId();
-        if (spotId == null) {
+        SpotResult spot = selectedSpot();
+        if (spot == null) {
             return;
         }
         String text = JOptionPane.showInputDialog(this,
@@ -132,12 +166,12 @@ public class SharePanel extends JPanel {
         if (text == null || text.trim().isEmpty()) {
             return;
         }
-        send(() -> client.sendComment(spotId, userName(), text.trim()));
+        send(() -> client.sendComment(spot.getSpotId(), userName(), text.trim()));
     }
 
     private void onCongestion() {
-        String spotId = selectedSpotId();
-        if (spotId == null) {
+        SpotResult spot = selectedSpot();
+        if (spot == null) {
             return;
         }
         String[] labels = {"空いている", "ふつう", "混んでいる"};
@@ -147,15 +181,15 @@ public class SharePanel extends JPanel {
         if (i < 0) {
             return;
         }
-        send(() -> client.reportCongestion(spotId, statuses[i], userName()));
+        send(() -> client.reportCongestion(spot.getSpotId(), statuses[i], userName()));
     }
 
     private void onGoing() {
-        String spotId = selectedSpotId();
-        if (spotId == null) {
+        SpotResult spot = selectedSpot();
+        if (spot == null) {
             return;
         }
-        send(() -> client.declareGoing(spotId, userName()));
+        send(() -> client.declareGoing(spot.getSpotId(), userName()));
     }
 
     private void onGoingCancel() {
@@ -163,11 +197,7 @@ public class SharePanel extends JPanel {
     }
 
     private void onRefresh() {
-        String spotId = selectedSpotId();
-        if (spotId == null) {
-            return;
-        }
-        send(() -> client.fetchSpotInfo(spotId));
+        refreshDetail(null);
     }
 
     // ---------- 共通処理 ----------
@@ -176,9 +206,9 @@ public class SharePanel extends JPanel {
         return nameField.getText().trim();
     }
 
-    private String selectedSpotId() {
+    private SpotResult selectedSpot() {
         int i = spotBox.getSelectedIndex();
-        return (i >= 0 && i < spotIds.size()) ? spotIds.get(i) : null;
+        return (i >= 0 && i < spots.size()) ? spots.get(i) : null;
     }
 
     /** 通信 1 回分（IOException を投げられるようにした Supplier）。 */
@@ -187,7 +217,7 @@ public class SharePanel extends JPanel {
     }
 
     /**
-     * 通信を実行し、成功なら選択中スポットの最新の共有情報を下段に表示する。
+     * 通信を実行し、成功なら最新状態を取り直して下段の 2 列を書き換える。
      * 失敗（ok:false）ならサーバが返した理由を、接続エラーならダイアログを表示する。
      */
     private void send(Request request) {
@@ -195,24 +225,12 @@ public class SharePanel extends JPanel {
             Map<String, Object> res = request.call();
             if (!SpotClient.isOk(res)) {
                 String error = JsonUtil.getString(res, "error");
-                infoArea.setText("できませんでした: "
+                refreshDetail("できませんでした: "
                         + (error == null ? "接続先サーバが共有機能に対応していません。" : error));
                 return;
             }
-            StringBuilder sb = new StringBuilder();
             String message = JsonUtil.getString(res, "message");
-            if (message != null) {
-                sb.append(message).append('\n');
-            }
-            String spotId = selectedSpotId();
-            if (spotId != null) {
-                Map<String, Object> info = client.fetchSpotInfo(spotId);  // 最新状態を取り直して表示
-                if (SpotClient.isOk(info)) {
-                    sb.append(infoText(info));
-                }
-            }
-            infoArea.setText(sb.toString());
-            infoArea.setCaretPosition(0);
+            refreshDetail(message == null ? "送信しました。" : message);
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this,
                     "サーバに接続できませんでした。\n" + ex.getMessage(),
@@ -220,27 +238,58 @@ public class SharePanel extends JPanel {
         }
     }
 
-    /** spotInfo 応答を表示用文字列にする（整形は SpotResult の共通メソッドを利用）。 */
+    /**
+     * 選択中スポットの最新の共有情報をサーバから取得し、
+     * 左列（基本情報＋今の状況）と右列（みんなのコメント）を書き換える。
+     * message があれば左列の先頭に 1 行で表示する（操作結果の通知用）。
+     */
     @SuppressWarnings("unchecked")
-    private static String infoText(Map<String, Object> info) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("【").append(JsonUtil.getString(info, "name")).append("】\n");
-        sb.append("みんなの声: ")
-                .append(SpotResult.feedbackText((Map<String, Object>) info.get("feedback")))
-                .append(" / 混雑: ")
-                .append(SpotResult.congestionText((Map<String, Object>) info.get("congestion")))
-                .append(" / 今から行く: ")
-                .append(SpotResult.goingText((Map<String, Object>) info.get("going")))
-                .append('\n');
-        if (info.get("comments") instanceof List<?> comments && !comments.isEmpty()) {
-            sb.append("コメント:\n");
-            for (Object o : comments) {
-                if (o instanceof Map<?, ?> c) {
-                    sb.append("  「").append(c.get("text"))
-                            .append("」（").append(c.get("user")).append("さん）\n");
+    private void refreshDetail(String message) {
+        SpotResult spot = selectedSpot();
+        if (spot == null) {
+            return;
+        }
+        StringBuilder left = new StringBuilder();
+        if (message != null) {
+            left.append("▶ ").append(message).append("\n\n");
+        }
+        left.append(spot.getRank()).append("位 ").append(spot.getName()).append('\n')
+                .append("カテゴリ: ").append(spot.getCategory()).append('\n')
+                .append("必要時間: ").append(spot.getRequiredTime()).append("分\n")
+                .append("予算: ").append(spot.getBudget()).append("円\n")
+                .append("雰囲気: ").append(spot.getAtmosphere()).append('\n')
+                .append("おすすめ理由: ").append(spot.getReason()).append('\n');
+        StringBuilder right = new StringBuilder();
+        try {
+            Map<String, Object> info = client.fetchSpotInfo(spot.getSpotId());
+            if (SpotClient.isOk(info)) {
+                left.append('\n')
+                        .append("みんなの声: ")
+                        .append(SpotResult.feedbackText((Map<String, Object>) info.get("feedback")))
+                        .append('\n')
+                        .append("混雑: ")
+                        .append(SpotResult.congestionText((Map<String, Object>) info.get("congestion")))
+                        .append('\n')
+                        .append("今から行く: ")
+                        .append(SpotResult.goingText((Map<String, Object>) info.get("going")))
+                        .append('\n');
+                if (info.get("comments") instanceof List<?> comments && !comments.isEmpty()) {
+                    for (Object o : comments) {
+                        if (o instanceof Map<?, ?> c) {
+                            right.append("「").append(c.get("text"))
+                                    .append("」（").append(c.get("user")).append("さん）\n\n");
+                        }
+                    }
+                } else {
+                    right.append("（まだコメントはありません）");
                 }
             }
+        } catch (IOException ex) {
+            right.append("（サーバに接続できませんでした）");
         }
-        return sb.toString();
+        detailArea.setText(left.toString());
+        detailArea.setCaretPosition(0);
+        commentArea.setText(right.toString());
+        commentArea.setCaretPosition(0);
     }
 }

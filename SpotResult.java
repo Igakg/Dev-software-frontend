@@ -123,6 +123,11 @@ public class SpotResult {
         return m;
     }
 
+    /** GUI の結果一覧用の簡潔な 1 行（順位・場所名・点数のみ。詳細は共有パネル側で見る）。 */
+    public String toListString() {
+        return String.format("%d位  %s（%d点）", rank, name, score);
+    }
+
     /** CUI / GUI 共通の表示用文字列。 */
     public String toDisplayString() {
         String base = String.format(
