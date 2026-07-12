@@ -7,6 +7,7 @@ import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -54,6 +55,89 @@ public class SpotClient {
                 throw new IOException("サーバから応答がありませんでした。");
             }
             return parseResults(line);
+        }
+    }
+
+    // ---------- 共有機能（本番サーバ SpotServer の "type" 付きメッセージ） ----------
+    // どれも検索と同じ「1 リクエストごとに接続を開いて閉じる」方式で送れる
+    // （送る JSON の中身が違うだけ）。共有機能の無いサーバ（MockSpotServer 等）へ
+    // 送った場合は "ok" の無い応答が返るため、呼び出し側は isOk で成否を判定する。
+
+    /** 感想を投票する。kind は "good"（行ってよかった）/ "empty"（空いていた）/ "crowded"（混んでいた）。 */
+    public Map<String, Object> sendFeedback(String spotId, String kind) throws IOException {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("type", "feedback");
+        msg.put("spotId", spotId);
+        msg.put("kind", kind);
+        return requestOnce(msg);
+    }
+
+    /** コメントを投稿する（200 文字以内。user が空なら「匿名」扱い）。 */
+    public Map<String, Object> sendComment(String spotId, String user, String text) throws IOException {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("type", "comment");
+        msg.put("spotId", spotId);
+        msg.put("user", user);
+        msg.put("text", text);
+        return requestOnce(msg);
+    }
+
+    /** 混雑状況を報告する。status は "empty"（空いている）/ "normal"（ふつう）/ "crowded"（混んでいる）。 */
+    public Map<String, Object> reportCongestion(String spotId, String status, String user) throws IOException {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("type", "congestion");
+        msg.put("spotId", spotId);
+        msg.put("status", status);
+        msg.put("user", user);
+        return requestOnce(msg);
+    }
+
+    /** 「今から行く」を宣言する（サーバ側で 30 分後に自動解除・1 人 1 か所）。名前は必須。 */
+    public Map<String, Object> declareGoing(String spotId, String user) throws IOException {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("type", "going");
+        msg.put("spotId", spotId);
+        msg.put("user", user);
+        return requestOnce(msg);
+    }
+
+    /** 自分の「今から行く」を取り消す。 */
+    public Map<String, Object> cancelGoing(String user) throws IOException {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("type", "goingCancel");
+        msg.put("user", user);
+        return requestOnce(msg);
+    }
+
+    /** スポットの共有情報（投票集計・コメント全件・混雑・行く人数）をまとめて取得する。 */
+    public Map<String, Object> fetchSpotInfo(String spotId) throws IOException {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("type", "spotInfo");
+        msg.put("spotId", spotId);
+        return requestOnce(msg);
+    }
+
+    /** 応答が成功（ok:true）かどうか。 */
+    public static boolean isOk(Map<String, Object> response) {
+        return Boolean.TRUE.equals(response.get("ok"));
+    }
+
+    /** JSON 1 行を送り、応答 1 行を Map にして返す（recommend と同じ接続の使い方）。 */
+    private Map<String, Object> requestOnce(Map<String, Object> message) throws IOException {
+        try (Socket socket = new Socket(host, port)) {
+            BufferedReader in = new BufferedReader(
+                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+            PrintWriter out = new PrintWriter(
+                    new BufferedWriter(
+                            new OutputStreamWriter(socket.getOutputStream(),
+                                    StandardCharsets.UTF_8)), true);
+
+            out.println(JsonUtil.toJson(message));  // 送信（1 行）
+            String line = in.readLine();             // 受信（1 行）
+            if (line == null) {
+                throw new IOException("サーバから応答がありませんでした。");
+            }
+            return JsonUtil.parseObject(line);
         }
     }
 

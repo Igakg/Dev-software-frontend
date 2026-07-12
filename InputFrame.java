@@ -40,11 +40,13 @@ public class InputFrame extends JFrame {
     private final CardSelector companionSelector = new CardSelector(Choices.COMPANIONS, 2);
     private final NumericKeypad keypad = new NumericKeypad();
     private final ResultView resultView = new ResultView();
+    private final SharePanel sharePanel;
     private final SpotClient client;
 
     public InputFrame(SpotClient client) {
         super("西早稲田おすすめスポット提案");
         this.client = client;
+        this.sharePanel = new SharePanel(client);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
         freeTimeField.setValue(90);
@@ -57,6 +59,7 @@ public class InputFrame extends JFrame {
         setLayout(new BorderLayout(8, 8));
         add(new JScrollPane(buildForm()), BorderLayout.NORTH);
         add(resultView, BorderLayout.CENTER);
+        add(sharePanel, BorderLayout.SOUTH);  // 共有機能（対応サーバ接続時のみ有効化される）
 
         setMinimumSize(new Dimension(480, 640));
         pack();
@@ -137,10 +140,11 @@ public class InputFrame extends JFrame {
         try {
             List<SpotResult> results = client.recommend(condition);
             resultView.show(results);
+            sharePanel.setResults(results);  // 共有機能のスポット選択肢を更新
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this,
                     "サーバに接続できませんでした。\n"
-                    + "MockSpotServer を起動しているか確認してください。\n\n"
+                    + "サーバ（SpotServer または MockSpotServer）を起動しているか確認してください。\n\n"
                     + ex.getMessage(),
                     "通信エラー", JOptionPane.ERROR_MESSAGE);
         }

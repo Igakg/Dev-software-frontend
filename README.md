@@ -4,6 +4,29 @@
 UI（CUI / GUI）と通信部（SpotClient）を分離し、同じ通信部・入力条件を両 UI で使い回す。
 動作確認用に簡易モックサーバを同梱。
 
+> ## 共有機能拡張（`share-features` ブランチ・サーバ担当からの提案パッチ）
+>
+> 本番サーバ（SpotServer）が対応した共有機能（**投票・コメント・混雑報告・「今から行く」**）を、
+> このフロントエンドの画面からも使えるようにする拡張。`main` は無変更で温存してある。
+>
+> **変更内容**（元の設計を崩さないよう、通信は従来どおり「1リクエスト1接続」のまま）:
+>
+> | ファイル | 変更 |
+> |---|---|
+> | `SharePanel.java` | **新規**。画面下部の「みんなと共有」パネル（名前欄・スポット選択・操作ボタン6つ） |
+> | `SpotClient.java` | `"type"` 付きメッセージを送るメソッドを追加（sendFeedback / sendComment / reportCongestion / declareGoing / cancelGoing / fetchSpotInfo） |
+> | `SpotResult.java` | サーバが検索結果に付けてくる共有情報（spotId・投票集計・コメント・混雑・行く人数）を受け取り、表示に追記 |
+> | `InputFrame.java` | SharePanel を画面下部に組み込み（4行の変更のみ） |
+>
+> **後方互換**: MockSpotServer など共有機能の無いサーバに接続した場合、検索結果に
+> `spotId` が付かないため SharePanel は自動で無効のままになり、表示・動作とも従来どおり。
+> ConsoleUI・MockSpotServer は無変更。
+>
+> **動かし方**: サーバ側リポジトリ（Sphooo-jpn/Dev-software-server の `v6` ブランチ）の
+> `SpotServer` を起動して、いつもどおり `java InputFrame` で接続するだけ。
+> 検索すると下部の「みんなと共有」が有効になる。プロトコルの仕様（送受信 JSON の全型）は
+> サーバ側 README の表を参照。
+
 ## クラス構成
 
 | ファイル | 役割 |
