@@ -41,6 +41,18 @@ public class SpotClient {
      * @throws IOException 接続・送受信に失敗した場合
      */
     public List<SpotResult> recommend(UserCondition condition) throws IOException {
+        return parseResults(request(condition.toJson()));
+    }
+
+    /**
+     * 任意の 1 行 JSON リクエストを送信し、応答 1 行をそのまま返す（1 接続 1 往復）。
+     * 検索（recommend）だけでなく、混雑報告・投票・コメント・「今から行く」などの
+     * type 付きメッセージも、この 1 本のソケット通信で送受信する。
+     * Web UI 側からのリクエストは、ブリッジ（WebBridgeServer）がこのメソッド経由で中継する。
+     *
+     * @throws IOException 接続・送受信に失敗した場合
+     */
+    public String request(String requestJson) throws IOException {
         try (Socket socket = new Socket(host, port)) {
             BufferedReader in = new BufferedReader(
                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
@@ -49,12 +61,64 @@ public class SpotClient {
                             new OutputStreamWriter(socket.getOutputStream(),
                                     StandardCharsets.UTF_8)), true);
 
-            out.println(condition.toJson());  // 送信（1 行）
-            String line = in.readLine();       // 受信（1 行）
+            out.println(requestJson);      // 送信（1 行）
+            String line = in.readLine();   // 受信（1 行）
             if (line == null) {
                 throw new IOException("サーバから応答がありませんでした。");
             }
-            return parseResults(line);
+            return line;
+        }
+    }
+
+    /**
+     * 混雑ウォッチ（常時接続）を開始する。サーバは接続を閉じず、誰かが混雑を報告するたびに
+     * 1 行ずつプッシュ送信してくる。呼び出し側は {@link WatchConnection#nextLine()} で
+     * プッシュを受け取り、不要になったら {@link WatchConnection#close()} で切断する。
+     *
+     * @throws IOException 接続に失敗した場合
+     */
+    public WatchConnection openWatch(String spotId) throws IOException {
+        Map<String, Object> req = new java.util.LinkedHashMap<>();
+        req.put("type", "watch");
+        req.put("spotId", spotId);
+
+        Socket socket = new Socket(host, port);
+        try {
+            BufferedReader in = new BufferedReader(
+                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+            PrintWriter out = new PrintWriter(
+                    new BufferedWriter(
+                            new OutputStreamWriter(socket.getOutputStream(),
+                                    StandardCharsets.UTF_8)), true);
+            out.println(JsonUtil.toJson(req));
+            return new WatchConnection(socket, in);
+        } catch (IOException e) {
+            socket.close();
+            throw e;
+        }
+    }
+
+    /**
+     * 混雑ウォッチの常時接続。1 本のソケットを保持し、サーバからのプッシュを 1 行ずつ読み出す。
+     * SSE ブリッジ（WebBridgeServer）がこの上で readLine ループを回す。
+     */
+    public static final class WatchConnection implements AutoCloseable {
+        private final Socket socket;
+        private final BufferedReader in;
+
+        private WatchConnection(Socket socket, BufferedReader in) {
+            this.socket = socket;
+            this.in = in;
+        }
+
+        /** サーバからの次の 1 行を返す（ブロッキング）。切断されたら null。 */
+        public String nextLine() throws IOException {
+            return in.readLine();
+        }
+
+        @Override
+        public void close() throws IOException {
+            socket.close();
         }
     }
 

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>西早稲田 空きコマスポット</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238E1B2E'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white'%3E%E2%98%95%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- ===== 左：条件パネル ===== -->
+    <aside class="panel" aria-label="検索条件">
+      <header class="panel__head">
+        <p class="eyebrow">西早稲田キャンパス</p>
+        <h1 class="panel__title">空きコマ、<br>どう使う？</h1>
+        <p class="panel__lead">授業の合間に行ける場所を、条件から。</p>
+      </header>
+
+      <form id="search-form" class="form" novalidate>
+        <!-- 空きコマ時間バー（シグネチャ） -->
+        <div class="field field--time">
+          <label class="field__label" for="freeTime">空き時間</label>
+          <div class="time-input">
+            <input class="num" id="freeTime" name="freeTime" type="number"
+                   inputmode="numeric" min="10" step="10" value="90" required>
+            <span class="unit">分</span>
+          </div>
+          <div class="freebar" id="freebar" aria-hidden="true">
+            <div class="freebar__fill"></div>
+            <span class="freebar__cap">これがあなたの空きコマ</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="budget">予算</label>
+          <div class="time-input">
+            <input class="num" id="budget" name="budget" type="number"
+                   inputmode="numeric" min="0" step="100" value="1000" required>
+            <span class="unit">円まで</span>
+          </div>
+        </div>
+
+        <fieldset class="field">
+          <legend class="field__label">目的</legend>
+          <div class="chips" id="category" data-single></div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend class="field__label">雰囲気</legend>
+          <div class="chips" id="atmosphere" data-single></div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend class="field__label">だれと</legend>
+          <div class="chips" id="companion" data-single></div>
+        </fieldset>
+
+        <button class="search-btn" type="submit">
+          <span>この条件で探す</span>
+        </button>
+      </form>
+    </aside>
+
+    <!-- ===== 右：結果 ===== -->
+    <main class="results" aria-live="polite">
+      <div class="results__head">
+        <h2 class="results__title">おすすめの3件</h2>
+        <p class="results__hint" id="results-hint">条件を選んで「この条件で探す」を押してください。</p>
+      </div>
+      <div id="result-list" class="result-list"></div>
+    </main>
+  </div>
+
+  <!-- ===== 結果カードのテンプレート ===== -->
+  <template id="card-tpl">
+    <article class="card">
+      <div class="card__rankwrap">
+        <span class="card__rank"></span>
+      </div>
+      <div class="card__main">
+        <div class="card__toprow">
+          <h3 class="card__name"></h3>
+          <div class="card__score"><b class="score-num"></b><span class="score-unit">点</span></div>
+        </div>
+
+        <!-- 時間バー：必要時間 vs 空きコマ -->
+        <div class="timebar" title="必要時間と空きコマの比較">
+          <div class="timebar__need"><span class="timebar__label"></span></div>
+          <div class="timebar__left"><span class="timebar__leftlabel"></span></div>
+        </div>
+
+        <dl class="facts">
+          <div><dt>カテゴリ</dt><dd class="f-category"></dd></div>
+          <div><dt>必要時間</dt><dd class="f-time"></dd></div>
+          <div><dt>予算目安</dt><dd class="f-budget"></dd></div>
+          <div><dt>雰囲気</dt><dd class="f-atmo"></dd></div>
+        </dl>
+        <p class="card__reason"></p>
+
+        <!-- 現状サマリ（検索応答に含まれる現在値） -->
+        <div class="status-row">
+          <span class="pill pill--congestion" hidden></span>
+          <span class="pill pill--going" hidden></span>
+          <span class="pill pill--votes" hidden></span>
+        </div>
+
+        <!-- プルダウンで機能を選ぶ -->
+        <div class="do">
+          <label class="do__label">
+            この場所で
+            <select class="do__select">
+              <option value="">やること を選ぶ…</option>
+              <option value="congestion">混雑を報告する</option>
+              <option value="share">今の状況を共有する</option>
+              <option value="feedback">行ってみた感想を投票</option>
+              <option value="voice">みんなの声に参加する</option>
+            </select>
+          </label>
+          <div class="do__panel" hidden></div>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
